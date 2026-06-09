@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ERP — Gestion des Stocks</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg:#0d0f14; --bg2:#131620; --bg3:#1a1e2e; --border:#252a3d;
+      --accent:#4f8ef7; --green:#22c55e; --orange:#f59e0b; --red:#ef4444;
+      --text:#e2e8f0; --text2:#94a3b8; --text3:#475569;
+      --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+      --lvl0:#4f8ef7; --lvl0bg:#1e3a5f33;
+      --lvl1:#a78bfa; --lvl1bg:#2d1b6933;
+      --lvl2:#22c55e; --lvl2bg:#14532d33;
+      --lvl3:#f59e0b; --lvl3bg:#451a0333;
+      --lvl4:#94a3b8; --lvl4bg:#1a1e2e;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;-webkit-font-smoothing:antialiased}
+    .topbar{background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:58px;position:sticky;top:0;z-index:100}
+    .topbar-logo{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--accent);letter-spacing:3px;text-transform:uppercase}
+    .topbar-logo span{color:var(--text3)}
+    .topbar-right{display:flex;align-items:center;gap:12px}
+    .topbar-badge{font-size:11px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);padding:4px 12px;border-radius:4px;font-family:var(--mono)}
+    .tabs{background:var(--bg2);border-bottom:1px solid var(--border);display:flex;padding:0 24px;overflow-x:auto}
+    .tab{padding:14px 20px;font-size:11px;font-weight:700;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;letter-spacing:1px;text-transform:uppercase}
+    .tab:hover{color:var(--text2)} .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+    .content{padding:28px 24px;max-width:1400px;margin:0 auto}
+    .page{display:none} .page.active{display:block}
+    .section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+    .section-title{font-size:17px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:10px}
+    .section-title .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0}
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
+    .stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px}
+    .stat-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px}
+    .stat-value{font-family:var(--mono);font-size:30px;font-weight:600;color:var(--text);line-height:1}
+    .stat-value.green{color:var(--green)} .stat-value.orange{color:var(--orange)} .stat-value.red{color:var(--red)}
+    .btn{padding:8px 16px;border-radius:6px;border:none;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+    .btn-primary{background:var(--accent);color:#fff} .btn-primary:hover{background:#3b7de8}
+    .btn-success{background:#16a34a;color:#fff} .btn-success:hover{background:#15803d}
+    .btn-danger{background:#dc2626;color:#fff} .btn-danger:hover{background:#b91c1c}
+    .btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border)} .btn-ghost:hover{background:var(--border);color:var(--text)}
+    .btn-purple{background:#4c1d95;color:#a78bfa;border:1px solid #7c3aed} .btn-purple:hover{background:#5b21b6}
+    .btn-sm{padding:4px 10px;font-size:11px}
+    .table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    thead th{background:var(--bg3);color:var(--text2);padding:10px 14px;text-align:left;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:1.2px;border-bottom:1px solid var(--border)}
+    tbody td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text);font-size:13px}
+    tbody tr:last-child td{border-bottom:none} tbody tr:hover td{background:var(--bg3)}
+    .mono{font-family:var(--mono);font-size:12px}
+    .badge{display:inline-block;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;font-family:var(--mono)}
+    .badge-vert{background:#14532d;color:var(--green)} .badge-orange{background:#451a03;color:var(--orange)} .badge-rouge{background:#450a0a;color:var(--red)}
+    .badge-fabrique{background:#1e3a5f;color:var(--accent)} .badge-achete{background:#2d1b69;color:#a78bfa} .badge-inconnu{background:var(--bg3);color:var(--text3)}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:1000}
+    .modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:28px;width:480px;max-height:90vh;overflow-y:auto}
+    .modal-title{font-size:17px;font-weight:700;margin-bottom:20px;color:var(--text)}
+    .form-group{margin-bottom:14px}
+    .form-label{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;display:block}
+    .form-input{width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;font-family:var(--sans)}
+    .form-input:focus{outline:none;border-color:var(--accent)}
+    .form-select{width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px}
+    .modal-actions{display:flex;gap:8px;margin-top:20px}
+    .form-error{color:var(--red);font-size:12px;margin-top:8px}
+    .alert-success{background:#14532d44;border:1px solid #16a34a;color:var(--green);border-radius:8px;padding:12px 16px;font-size:13px;margin-bottom:12px}
+    .alert-error{background:#450a0a44;border:1px solid #dc2626;color:var(--red);border-radius:8px;padding:12px 16px;font-size:13px;margin-bottom:12px}
+    .alert-info{background:#1e3a5f44;border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:12px 16px;font-size:13px;margin-bottom:12px}
+    .besoin-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:8px}
+    .besoin-card.manque{border-left:3px solid var(--red)} .besoin-card.ok{border-left:3px solid var(--green)}
+    .progress-bar{background:var(--bg3);border-radius:20px;height:6px;overflow:hidden;margin-top:8px}
+    .progress-fill{height:100%;border-radius:20px;transition:width .5s}
+    .numpad-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:999}
+    .numpad-box{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:28px;width:320px;text-align:center}
+    .numpad-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px}
+    .numpad-display{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:var(--mono);font-size:28px;letter-spacing:10px;color:var(--green);margin-bottom:16px;min-height:56px;display:flex;align-items:center;justify-content:center}
+    .numpad-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+    .numpad-btn{background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:20px;font-weight:600;padding:14px 0;cursor:pointer;transition:all .1s;font-family:var(--mono)}
+    .numpad-btn:hover{background:var(--border)} .numpad-btn:active{transform:scale(.94);background:var(--accent)}
+    .numpad-btn.del{background:#2a1a1a;border-color:#6b2929;font-size:14px} .numpad-btn.del:hover{background:#6b2929}
+    .numpad-btn.clear{background:#1a2a1a;border-color:#296b29;font-size:14px} .numpad-btn.clear:hover{background:#296b29}
+    .numpad-error{color:#fff;background:#450a0a;border:1px solid var(--red);border-radius:6px;font-size:13px;font-weight:600;margin-top:10px;padding:8px 12px;text-align:center;display:none}
+    /* ARBRE */
+    .tree-node{margin-bottom:4px}
+    .tree-header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;cursor:pointer;transition:all .15s;user-select:none;border:1px solid var(--border)}
+    .tree-header:hover{filter:brightness(1.15)}
+    .tree-toggle{font-size:12px;width:18px;text-align:center;flex-shrink:0;transition:transform .2s;color:var(--text3)}
+    .tree-children{margin-left:28px;border-left:2px solid var(--border);padding-left:14px;display:none;margin-top:4px;margin-bottom:4px}
+    .tree-children.open{display:block}
+    .tree-coef{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:4px;font-weight:700;margin-left:4px}
+    .tree-actions{display:flex;gap:4px;margin-left:auto;flex-shrink:0}
+    .tree-badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;font-family:var(--mono)}
+    .lvl0{background:var(--lvl0bg);border-color:var(--lvl0)!important}
+    .lvl1{background:var(--lvl1bg);border-color:var(--lvl1)!important}
+    .lvl2{background:var(--lvl2bg);border-color:var(--lvl2)!important}
+    .lvl3{background:var(--lvl3bg);border-color:var(--lvl3)!important}
+    .lvl4{background:var(--lvl4bg);border-color:var(--lvl4)!important}
+    .legende{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:8px}
+    .legende-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+    .legende-dot{width:12px;height:12px;border-radius:3px}
+    .confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:2000}
+    .confirm-box{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:28px;width:380px;text-align:center}
+    .confirm-icon{font-size:36px;margin-bottom:12px}
+    .confirm-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px}
+    .confirm-msg{font-size:13px;color:var(--text2);margin-bottom:24px;line-height:1.5}
+    .confirm-actions{display:flex;gap:10px;justify-content:center}
+    .standard-col{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;margin-bottom:6px}
+    .msg-vide{color:var(--text3);text-align:center;padding:40px;font-size:14px}
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-logo">ERP <span>/ GESTION STOCKS</span></div>
+  <div class="topbar-right">
+    <div class="topbar-badge" id="lastImport">Aucun import</div>
+    <div id="topbarUser" style="font-size:13px;color:var(--text2);cursor:pointer;padding:4px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;" onclick="ouvrirPave()">Aucun utilisateur</div>
+    <button id="btnDeco" onclick="deconnecter()" style="display:none;background:#450a0a;border:1px solid var(--red);border-radius:4px;color:var(--red);padding:4px 12px;font-size:12px;cursor:pointer;">Déconnexion</button>
+  </div>
+</div>
+
+<div class="numpad-overlay" id="numpadOverlay">
+  <div class="numpad-box">
+    <div class="numpad-title">Identification — ERP</div>
+    <div class="numpad-display" id="numpadDisplay">_ _ _ _ _ _</div>
+    <div class="numpad-grid">
+      <button class="numpad-btn" onclick="ajouterChiffre('1')">1</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('2')">2</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('3')">3</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('4')">4</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('5')">5</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('6')">6</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('7')">7</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('8')">8</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('9')">9</button>
+      <button class="numpad-btn" onclick="ajouterChiffre('0')">0</button>
+      <button class="numpad-btn clear" onclick="effacerTout()">🗑</button>
+      <button class="numpad-btn del" onclick="effacerDernier()">⌫</button>
+      <button class="numpad-btn" onclick="fermerPave()" style="grid-column:span 3;background:#2a2a2a;font-size:14px;color:var(--text3)">✕ Fermer</button>
+    </div>
+    <div class="numpad-error" id="numpadError"></div>
+    <button id="btnValiderBadge" onclick="validerBadge()" disabled style="width:100%;padding:12px;background:var(--accent);border:none;border-radius:8px;color:#fff;font-size:15px;font-weight:600;cursor:pointer;opacity:.4;">Valider</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab" id="tab-utilisateurs" onclick="switchTab('utilisateurs',this)" style="display:none;color:#f59e0b;border-bottom-color:transparent;">👥 Utilisateurs</div>
+  <div class="tab active" onclick="switchTab('stock',this)">État du stock</div>
+  <div class="tab" onclick="switchTab('securite',this)">Stocks de sécurité</div>
+  <div class="tab" onclick="switchTab('nomenclature',this)">Nomenclature</div>
+  <div class="tab" onclick="switchTab('besoins',this)">Calcul des besoins</div>
+  <div class="tab" onclick="switchTab('export',this)">Export OF / OA</div>
+  <div class="tab" onclick="switchTab('standard',this)">Modifier le standard</div>
+</div>
+
+<div class="content">
+
+  <!-- UTILISATEURS (admin uniquement) -->
+  <div class="page" id="page-utilisateurs">
+    <div class="section-header">
+      <div class="section-title"><div class="dot" style="background:var(--orange)"></div>Gestion des utilisateurs</div>
+      <button class="btn btn-primary" onclick="ouvrirModalAjoutUser()">+ Ajouter un utilisateur</button>
+    </div>
+    <div id="alertUsers"></div>
+    <div style="margin-bottom:14px;">
+      <input id="searchUsers" type="text" placeholder="Rechercher par nom ou badge..." class="form-input" style="max-width:400px;" oninput="filtrerUtilisateurs()"/>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Badge</th>
+            <th>Nom</th>
+            <th>Poste</th>
+            <th>Société intérim</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableUsers">
+          <tr><td colspan="5" class="msg-vide">Chargement...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ÉTAT DU STOCK -->
+  <div class="page active" id="page-stock">
+    <div class="section-header">
+      <div class="section-title"><div class="dot"></div>État du stock</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-ghost" onclick="ouvrirHistoriqueImports()">🕐 Historique des imports</button>
+        <label for="fileInput" class="btn btn-primary">⬆ Importer CIMAG</label>
+        <input type="file" id="fileInput" accept=".xls,.xlsx" style="display:none" onchange="importerStock(this)"/>
+      </div>
+    </div>
+    <div id="importAlert"></div>
+    <div class="stats-grid" id="statsStock"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Référence</th><th>Désignation</th><th>Type</th><th>Stock actuel</th><th>Seuil sécurité</th><th>Alerte</th><th>Dernier import</th></tr></thead>
+        <tbody id="tableStock"><tr><td colspan="7" class="msg-vide">Importez un fichier CIMAG.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- STOCKS DE SÉCURITÉ -->
+  <div class="page" id="page-securite">
+    <div class="section-header">
+      <div class="section-title"><div class="dot"></div>Stocks de sécurité & Lots de réappro</div>
+      <label for="fileImportSS" class="btn btn-ghost">⬆ Importer depuis Excel</label>
+      <input type="file" id="fileImportSS" accept=".xls,.xlsx" style="display:none" onchange="importerSS(this)"/>
+    </div>
+    <div id="importSSAlert"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:16px;align-items:end;">
+      <div>
+        <label style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Rechercher</label>
+        <input id="searchSS" type="text" placeholder="Référence ou désignation..." class="form-input" oninput="filtrerSecurite()"/>
+      </div>
+      <div>
+        <label style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Filtrer par statut</label>
+        <select id="filtreStatutSS" class="form-select" onchange="filtrerSecurite()">
+          <option value="">Tous les statuts</option>
+          <option value="rouge">🔴 Critique</option>
+          <option value="orange">🟠 Alerte</option>
+          <option value="vert">🟢 OK</option>
+        </select>
+      </div>
+      <button class="btn btn-ghost" onclick="resetFiltresSecurite()">✕ Réinitialiser</button>
+    </div>
+    <div id="compteurSS" style="font-size:12px;color:var(--text3);margin-bottom:10px;"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Statut</th><th>Référence</th><th>Désignation</th><th>Stock actuel</th><th>Stock sécurité</th><th>Lot réappro</th><th>Action</th></tr></thead>
+        <tbody id="tableSecurite"><tr><td colspan="7" class="msg-vide">Importez un fichier CIMAG d'abord.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- NOMENCLATURE -->
+  <div class="page" id="page-nomenclature">
+    <div class="section-header">
+      <div class="section-title"><div class="dot"></div>Nomenclature des produits finis</div>
+      <button class="btn btn-primary" onclick="ouvrirModalCreerProduit()">+ Créer un produit</button>
+    </div>
+    <div class="legende">
+      <div class="legende-item"><div class="legende-dot" style="background:var(--lvl0)"></div>Niveau 0 — Produit fini</div>
+      <div class="legende-item"><div class="legende-dot" style="background:var(--lvl1)"></div>Niveau 1 — Semi-fini</div>
+      <div class="legende-item"><div class="legende-dot" style="background:var(--lvl2)"></div>Niveau 2 — Sous-ensemble</div>
+      <div class="legende-item"><div class="legende-dot" style="background:var(--lvl3)"></div>Niveau 3 — Composant</div>
+      <div class="legende-item"><div class="legende-dot" style="background:var(--lvl4)"></div>Niveau 4+ — Matière première</div>
+    </div>
+    <div id="zoneNomenclature"></div>
+  </div>
+
+  <!-- CALCUL DES BESOINS -->
+  <div class="page" id="page-besoins">
+    <div class="section-header">
+      <div class="section-title"><div class="dot"></div>Calcul des besoins nets</div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Produit à fabriquer</label>
+          <select id="selectProduitBesoin" class="form-select"><option value="">-- Choisir --</option></select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Ou rechercher</label>
+          <input id="searchProduitBesoin" type="text" placeholder="Ex: LOCO, 70100..." class="form-input" oninput="filtrerSelectProduit()"/>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end;margin-bottom:12px;">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Quantité souhaitée</label>
+          <input id="inputQteBesoin" type="number" min="1" value="1" class="form-input"/>
+        </div>
+        <button class="btn btn-primary" onclick="calculerBesoins()">Calculer →</button>
+      </div>
+      <div id="boutonsSuggestions" style="display:none;gap:10px;flex-wrap:wrap;margin-top:8px;"></div>
+      <div style="margin-top:12px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);cursor:pointer;">
+          <input type="checkbox" id="afficherSeulementManquants" checked onchange="rafraichirAffichageBesoins()"/>
+          Afficher uniquement les composants manquants
+        </label>
+      </div>
+    </div>
+    <div id="resultatBesoins"></div>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="page" id="page-export">
+    <div class="section-header">
+      <div class="section-title"><div class="dot"></div>Export OF / Ordres d'achat</div>
+    </div>
+    <div id="exportContent"><div class="msg-vide">Effectuez d'abord un calcul des besoins.</div></div>
+  </div>
+
+  <!-- MODIFIER LE STANDARD -->
+  <div class="page" id="page-standard">
+    <div class="section-header">
+      <div class="section-title"><div class="dot"></div>Modifier le standard d'export</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+      <div>
+        <div style="font-size:15px;font-weight:700;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;">
+          Standard OF <button class="btn btn-success btn-sm" onclick="ajouterColonne('of')">+ Colonne</button>
+        </div>
+        <div id="standard-of-cols"></div>
+        <button class="btn btn-primary" style="margin-top:12px;width:100%;" onclick="sauvegarderStandard('of')">💾 Sauvegarder</button>
+      </div>
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#a78bfa;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;">
+          Standard OA <button class="btn btn-success btn-sm" onclick="ajouterColonne('oa')">+ Colonne</button>
+        </div>
+        <div id="standard-oa-cols"></div>
+        <button class="btn btn-primary" style="margin-top:12px;width:100%;" onclick="sauvegarderStandard('oa')">💾 Sauvegarder</button>
+      </div>
+    </div>
+    <div id="standardSaveMsg" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<!-- MODAL CRÉER PRODUIT -->
+<div class="modal-overlay" id="modalCreerProduit" style="display:none">
+  <div class="modal">
+    <div class="modal-title">Créer un produit</div>
+    <div class="form-group"><label class="form-label">Référence</label><input id="newProdRef" class="form-input"/></div>
+    <div class="form-group"><label class="form-label">Désignation</label><input id="newProdDes" class="form-input"/></div>
+    <div class="form-group"><label class="form-label">Type</label>
+      <select id="newProdType" class="form-select"><option value="fabrique">À fabriquer</option><option value="achete">À acheter</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="creerProduit()">Créer</button>
+      <button class="btn btn-ghost" onclick="fermerModal('modalCreerProduit')">Annuler</button>
+    </div>
+    <div class="form-error" id="erreurCreerProduit"></div>
+  </div>
+</div>
+
+<!-- MODAL AJOUTER COMPOSANT -->
+<div class="modal-overlay" id="modalAjouter" style="display:none">
+  <div class="modal" style="width:520px">
+    <div class="modal-title" id="titreModalAjouter">Ajouter un composant</div>
+    <div class="form-group"><label class="form-label">Composant à ajouter</label><select id="selectComposant" class="form-select"></select></div>
+    <div class="form-group"><label class="form-label">Coefficient</label><input id="inputCoef" type="number" min="0.001" step="0.001" value="1" class="form-input"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-success" id="btnConfirmerAjout">+ Ajouter</button>
+      <button class="btn btn-ghost" onclick="fermerModal('modalAjouter')">Annuler</button>
+    </div>
+    <div class="form-error" id="erreurAjouter"></div>
+  </div>
+</div>
+
+<!-- MODAL MODIFIER COEF -->
+<div class="modal-overlay" id="modalModifCoef" style="display:none">
+  <div class="modal" style="width:360px">
+    <div class="modal-title">Modifier le coefficient</div>
+    <p id="labelModifCoef" style="color:var(--text2);font-size:13px;margin-bottom:16px;"></p>
+    <div class="form-group">
+      <label class="form-label">Nouveau coefficient</label>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="stepCoef(-0.1)" class="btn btn-ghost btn-sm">−</button>
+        <input id="inputNouveauCoef" type="number" min="0.001" step="0.001" class="form-input" style="text-align:center;font-size:18px;font-family:var(--mono);"/>
+        <button onclick="stepCoef(0.1)" class="btn btn-ghost btn-sm">+</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btnConfirmerModif">Enregistrer</button>
+      <button class="btn btn-ghost" onclick="fermerModal('modalModifCoef')">Annuler</button>
+    </div>
+    <div class="form-error" id="erreurModifCoef"></div>
+  </div>
+</div>
+
+<!-- MODAL STOCK SECURITE -->
+<div class="modal-overlay" id="modalSecurite" style="display:none">
+  <div class="modal" style="width:360px">
+    <div class="modal-title">Modifier stock de sécurité</div>
+    <p id="labelSecurite" style="color:var(--text2);font-size:13px;margin-bottom:16px;"></p>
+    <div class="form-group">
+      <label class="form-label">Stock de sécurité (quantité)</label>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="stepInput('inputSeuil',-1)" class="btn btn-ghost btn-sm">−</button>
+        <input id="inputSeuil" type="number" min="0" step="0.5" class="form-input" style="text-align:center;font-size:18px;font-family:var(--mono);"/>
+        <button onclick="stepInput('inputSeuil',1)" class="btn btn-ghost btn-sm">+</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Lot de réapprovisionnement</label>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="stepInput('inputLot',-1)" class="btn btn-ghost btn-sm">−</button>
+        <input id="inputLot" type="number" min="1" step="1" class="form-input" style="text-align:center;font-size:18px;font-family:var(--mono);"/>
+        <button onclick="stepInput('inputLot',1)" class="btn btn-ghost btn-sm">+</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="enregistrerSecurite()">Enregistrer</button>
+      <button class="btn btn-ghost" onclick="fermerModal('modalSecurite')">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL HISTORIQUE IMPORTS -->
+<div class="modal-overlay" id="modalHistorique" style="display:none">
+  <div class="modal" style="width:500px">
+    <div class="modal-title">🕐 Historique des imports</div>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">Cliquez sur un import pour afficher le stock à cette date.</p>
+    <div id="listeHistorique" style="max-height:400px;overflow-y:auto;"></div>
+    <div style="margin-top:16px;">
+      <button class="btn btn-ghost" style="width:100%" onclick="fermerModal('modalHistorique')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AJOUTER / MODIFIER UTILISATEUR -->
+<div class="modal-overlay" id="modalUser" style="display:none">
+  <div class="modal" style="width:420px">
+    <div class="modal-title" id="titreModalUser">Ajouter un utilisateur</div>
+    <div class="form-group">
+      <label class="form-label">Badge (6 chiffres)</label>
+      <input id="userBadge" type="text" maxlength="6" class="form-input" placeholder="Ex: 001234" style="font-family:var(--mono);font-size:18px;letter-spacing:4px;text-align:center"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nom complet</label>
+      <input id="userName" type="text" class="form-input" placeholder="Ex: Jean Dupont"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Poste</label>
+      <select id="userPoste" class="form-select">
+        <option value="operateur">Opérateur</option>
+        <option value="superviseur">Superviseur</option>
+        <option value="Admin">Admin</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Société intérim (optionnel)</label>
+      <input id="userSocInter" type="text" class="form-input" placeholder="Ex: Adecco"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btnSauvegarderUser">Enregistrer</button>
+      <button class="btn btn-ghost" onclick="fermerModal('modalUser')">Annuler</button>
+    </div>
+    <div class="form-error" id="erreurUser"></div>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div class="confirm-overlay" id="confirmOverlay" style="display:none">
+  <div class="confirm-box">
+    <div class="confirm-icon" id="confirmIcon">⚠️</div>
+    <div class="confirm-title" id="confirmTitle">Confirmation</div>
+    <div class="confirm-msg" id="confirmMsg"></div>
+    <div class="confirm-actions">
+      <button class="btn btn-danger" onclick="executeConfirm()">Confirmer</button>
+      <button class="btn btn-ghost" onclick="fermerConfirm()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// UTILITAIRES
+// ============================================================
+function $(id){return document.getElementById(id)}
+function fermerModal(id){$(id).style.display='none'}
+function stepInput(id,d){const i=$(id);i.value=Math.max(0,parseFloat(i.value||0)+d)}
+function stepCoef(d){const i=$('inputNouveauCoef');i.value=Math.max(0.001,parseFloat(i.value||0)+d).toFixed(3)}
+function typeBadge(t){return t==='fabrique'?'<span class="badge badge-fabrique">Fabriqué</span>':t==='achete'?'<span class="badge badge-achete">Acheté</span>':'<span class="badge badge-inconnu">Inconnu</span>'}
+function alerteBadge(a){return a==='rouge'?'<span class="badge badge-rouge">● Critique</span>':a==='orange'?'<span class="badge badge-orange">● Alerte</span>':a==='vert'?'<span class="badge badge-vert">● OK</span>':'<span class="badge badge-inconnu">—</span>'}
+function statCard(l,v,c){return `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value ${c}">${v}</div></div>`}
+
+// ============================================================
+// CONFIRM
+// ============================================================
+let _confirmCb=null;
+function confirmer(titre,msg,icone,cb){
+  $('confirmTitle').textContent=titre; $('confirmMsg').textContent=msg; $('confirmIcon').textContent=icone||'⚠️';
+  _confirmCb=cb; $('confirmOverlay').style.display='flex';
+}
+function fermerConfirm(){$('confirmOverlay').style.display='none';_confirmCb=null}
+function executeConfirm(){
+  console.log('[DEBUG] executeConfirm - cb avant fermeture:', typeof _confirmCb);
+  const cb = _confirmCb; // sauvegarder AVANT fermerConfirm qui met _confirmCb=null
+  fermerConfirm();
+  console.log('[DEBUG] executeConfirm - cb après fermeture:', typeof cb);
+  if(cb) cb();
+}
+
+// ============================================================
+// INIT — addEventListener attachés après chargement DOM
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+
+  // Bouton sauvegarder utilisateur
+  $('btnSauvegarderUser').addEventListener('click', async () => {
+    const badge = $('userBadge').value.trim();
+    const nom = $('userName').value.trim();
+    const poste = $('userPoste').value;
+    const soc = $('userSocInter').value.trim();
+    if(!nom || !poste){ $('erreurUser').textContent = 'Nom et poste obligatoires.'; return; }
+    if(!_userEnCoursId && !/^\d{6}$/.test(badge)){ $('erreurUser').textContent = 'Le badge doit contenir exactement 6 chiffres.'; return; }
+    try{
+      let r, d;
+      if(_userEnCoursId){
+        r = await fetch('/api/utilisateurs/'+_userEnCoursId, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({nom, poste, soc_inter:soc})});
+      } else {
+        r = await fetch('/api/utilisateurs', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({badge, nom, poste, soc_inter:soc})});
+      }
+      d = await r.json();
+      if(d.success){ fermerModal('modalUser'); chargerUtilisateurs(); }
+      else $('erreurUser').textContent = 'Erreur : '+(d.message||'inconnue');
+    }catch(e){ $('erreurUser').textContent = 'Erreur réseau : '+e.message; }
+  });
+
+  // Bouton confirmer modification coefficient
+  $('btnConfirmerModif').addEventListener('click', async () => {
+    const v = parseFloat($('inputNouveauCoef').value);
+    if (!v || v <= 0) { $('erreurModifCoef').textContent = 'Coefficient invalide'; return; }
+    try {
+      const r = await fetch('/api/nomenclature/' + _modifData.idNomenc, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coefficient: v })
+      });
+      const d = await r.json();
+      if (d.success) {
+        fermerModal('modalModifCoef');
+        await chargerEnfants(_modifData.idParent, _modifData.keyParent, _modifData.niveauParent);
+      } else {
+        $('erreurModifCoef').textContent = 'Erreur : ' + (d.message || 'inconnue');
+      }
+    } catch (e) { $('erreurModifCoef').textContent = 'Erreur réseau : ' + e.message; }
+  });
+
+  // Bouton confirmer ajout composant
+  $('btnConfirmerAjout').addEventListener('click', async () => {
+    const id = $('selectComposant').value;
+    const coef = parseFloat($('inputCoef').value);
+    if (!id) { $('erreurAjouter').textContent = 'Sélectionnez un composant'; return; }
+    if (!coef || coef <= 0) { $('erreurAjouter').textContent = 'Coefficient invalide'; return; }
+    try {
+      const r = await fetch('/api/nomenclature/' + _ajoutData.idParent, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_produit_enfant: id, coefficient: coef })
+      });
+      const d = await r.json();
+      if (d.success) {
+        fermerModal('modalAjouter');
+        await chargerEnfants(_ajoutData.idParent, _ajoutData.keyParent, _ajoutData.niveauParent);
+      } else {
+        $('erreurAjouter').textContent = 'Erreur : ' + (d.message || 'inconnue');
+      }
+    } catch (e) { $('erreurAjouter').textContent = 'Erreur réseau : ' + e.message; }
+  });
+
+  // Init
+  ouvrirPave();
+  chargerStock();
+});
+
+// ============================================================
+// PAVÉ NUMÉRIQUE
+// ============================================================
+let _code='', _user=null;
+function ouvrirPave(){_code='';majPave();$('numpadError').style.display='none';$('numpadOverlay').style.display='flex'}
+function fermerPave(){if(!_user)return;$('numpadOverlay').style.display='none'}
+function ajouterChiffre(c){if(_code.length>=6)return;_code+=c;majPave()}
+function effacerTout(){_code='';majPave()}
+function effacerDernier(){_code=_code.slice(0,-1);majPave()}
+function majPave(){
+  $('numpadDisplay').textContent=_code.padEnd(6,'_').split('').join(' ');
+  $('numpadDisplay').style.color=''; $('numpadDisplay').style.fontSize=''; $('numpadDisplay').style.letterSpacing='';
+  const b=$('btnValiderBadge');b.disabled=_code.length!==6;b.style.opacity=_code.length===6?'1':'.4';
+  $('numpadError').style.display='none';
+}
+async function validerBadge(){
+  const b=$('btnValiderBadge');b.disabled=true;b.textContent='...';
+  try{
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({badge:_code})});
+    const d=await r.json();
+    if(d.success){
+      _user=d; $('topbarUser').textContent=d.nom+' ('+d.badge+')';
+      $('btnDeco').style.display='block'; $('numpadOverlay').style.display='none';
+      // Afficher l'onglet Utilisateurs uniquement pour les admins
+      if(d.poste==='Admin'){
+        $('tab-utilisateurs').style.display='block';
+      } else {
+        $('tab-utilisateurs').style.display='none';
+      }
+    } else {
+      const disp=$('numpadDisplay');
+      disp.textContent=d.message||'Accès refusé'; disp.style.color='#ef4444';
+      disp.style.fontSize='13px'; disp.style.letterSpacing='0px'; _code='';
+      setTimeout(()=>majPave(),3000);
+    }
+  }catch(e){$('numpadError').textContent='Erreur serveur';$('numpadError').style.display='block'}
+  b.disabled=false;b.textContent='Valider';
+}
+function deconnecter(){_user=null;_code='';$('topbarUser').textContent='Aucun utilisateur';$('btnDeco').style.display='none';$('tab-utilisateurs').style.display='none';ouvrirPave()}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function switchTab(nom,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  $('page-'+nom).classList.add('active');el.classList.add('active');
+  if(nom==='stock')chargerStock();
+  if(nom==='securite')chargerSecurite();
+  if(nom==='nomenclature')chargerNomenclature();
+  if(nom==='besoins')chargerSelectProduits();
+  if(nom==='export')afficherExport();
+  if(nom==='standard')afficherStandard();
+  if(nom==='utilisateurs')chargerUtilisateurs();
+}
+
+// ============================================================
+// STOCK
+// ============================================================
+async function importerStock(input){
+  const f=input.files[0];if(!f)return;
+  const az=$('importAlert');az.innerHTML='<div class="alert-info">⏳ Import...</div>';
+  const fd=new FormData();fd.append('fichier',f);
+  try{
+    const d=await(await fetch('/api/stock/import',{method:'POST',body:fd})).json();
+    az.innerHTML=d.success?`<div class="alert-success">✓ ${d.message}</div>`:`<div class="alert-error">✗ ${d.message}</div>`;
+    if(d.success){$('lastImport').textContent='Dernier import : '+new Date().toLocaleString('fr-FR');chargerStock()}
+  }catch(e){az.innerHTML='<div class="alert-error">✗ Erreur serveur</div>'}
+  input.value='';
+}
+async function chargerStock(){
+  try{
+    const data=await(await fetch('/api/stock')).json();
+    const total=data.length,r=data.filter(d=>d.ALERTE==='rouge').length,o=data.filter(d=>d.ALERTE==='orange').length,v=data.filter(d=>d.ALERTE==='vert').length;
+    $('statsStock').innerHTML=statCard('Références',total,'')+statCard('Stock OK',v,'green')+statCard('Risque rupture',o,'orange')+statCard('Critique',r,'red');
+    const tb=$('tableStock');
+    if(!data.length){tb.innerHTML='<tr><td colspan="7" class="msg-vide">Aucune donnée.</td></tr>';return}
+    tb.innerHTML=data.map(d=>`<tr>
+      <td class="mono">${d.REFERENCE}</td><td>${d.DESIGNATION||'-'}</td><td>${typeBadge(d.TYPE)}</td>
+      <td class="mono" style="color:${d.ALERTE==='rouge'?'var(--red)':d.ALERTE==='orange'?'var(--orange)':'var(--green)'}">${d.QUANTITE!=null?Number(d.QUANTITE).toFixed(2):'—'}</td>
+      <td class="mono" style="color:var(--text2)">${d.SEUIL_FIXE!=null?Number(d.SEUIL_FIXE).toFixed(2):'—'}</td>
+      <td>${alerteBadge(d.ALERTE)}</td>
+      <td style="color:var(--text3);font-size:12px">${d.DATE_IMPORT?new Date(d.DATE_IMPORT).toLocaleString('fr-FR'):'—'}</td>
+    </tr>`).join('');
+  }catch(e){$('tableStock').innerHTML='<tr><td colspan="7" class="msg-vide" style="color:var(--red)">Erreur.</td></tr>'}
+}
+
+// ============================================================
+// STOCK SÉCURITÉ
+// ============================================================
+let _ssId=null;
+async function importerSS(input){
+  const f=input.files[0];if(!f)return;
+  const az=$('importSSAlert');az.innerHTML='<div class="alert-info">⏳...</div>';
+  const fd=new FormData();fd.append('fichier',f);
+  try{
+    const d=await(await fetch('/api/stock-securite/import',{method:'POST',body:fd})).json();
+    az.innerHTML=d.success?`<div class="alert-success">✓ ${d.message}</div>`:`<div class="alert-error">✗ ${d.message}</div>`;
+    if(d.success)chargerSecurite();
+  }catch(e){az.innerHTML='<div class="alert-error">✗ Erreur</div>'}
+  input.value='';
+}
+async function chargerSecurite(){
+  const data=await(await fetch('/api/stock')).json();
+  const ordre={rouge:0,orange:1,vert:2};
+  data.sort((a,b)=>(ordre[a.ALERTE]??3)-(ordre[b.ALERTE]??3));
+  window._dataSecurite=data;filtrerSecurite();
+}
+function filtrerSecurite(){
+  const data=window._dataSecurite||[];
+  const s=($('searchSS')?.value||'').toLowerCase(),f=$('filtreStatutSS')?.value||'';
+  const fil=data.filter(d=>(!s||(d.REFERENCE||'').toLowerCase().includes(s)||(d.DESIGNATION||'').toLowerCase().includes(s))&&(!f||d.ALERTE===f));
+  $('compteurSS').textContent=`${fil.length} référence(s) sur ${data.length}`;
+  const tb=$('tableSecurite');
+  if(!fil.length){tb.innerHTML='<tr><td colspan="7" class="msg-vide">Aucune référence.</td></tr>';return}
+  tb.innerHTML=fil.map(d=>`<tr>
+    <td>${alerteBadge(d.ALERTE)}</td><td class="mono">${d.REFERENCE}</td><td>${d.DESIGNATION||'-'}</td>
+    <td class="mono" style="color:${d.ALERTE==='rouge'?'var(--red)':d.ALERTE==='orange'?'var(--orange)':'var(--green)'}">${d.QUANTITE!=null?Number(d.QUANTITE).toFixed(2):'—'}</td>
+    <td class="mono" style="color:var(--orange)">${d.SEUIL_FIXE!=null?Number(d.SEUIL_FIXE).toFixed(2):'0'}</td>
+    <td class="mono" style="color:var(--accent)">${d.LOT_REAPPRO!=null?Number(d.LOT_REAPPRO).toFixed(0):'1'}</td>
+    <td><button class="btn btn-ghost btn-sm" data-id="${d.ID_PRODUIT}" data-ref="${d.REFERENCE}" data-seuil="${d.SEUIL_FIXE||0}" data-lot="${d.LOT_REAPPRO||1}" onclick="ouvrirSecurite(this)">Modifier</button></td>
+  </tr>`).join('');
+}
+function resetFiltresSecurite(){$('searchSS').value='';$('filtreStatutSS').value='';filtrerSecurite()}
+function ouvrirSecurite(btn){
+  _ssId=btn.dataset.id;
+  $('labelSecurite').textContent=`Référence : ${btn.dataset.ref}`;
+  $('inputSeuil').value=btn.dataset.seuil;
+  $('inputLot').value=btn.dataset.lot;
+  $('modalSecurite').style.display='flex';
+}
+async function enregistrerSecurite(){
+  await fetch('/api/stock-securite/'+_ssId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({seuil_fixe:$('inputSeuil').value,lot_reappro:$('inputLot').value})});
+  fermerModal('modalSecurite');chargerSecurite();chargerStock();
+}
+
+// ============================================================
+// NOMENCLATURE
+// ============================================================
+const LVL=[
+  {label:'PF',color:'var(--lvl0)',bg:'var(--lvl0bg)',icon:'🏭'},
+  {label:'SF',color:'var(--lvl1)',bg:'var(--lvl1bg)',icon:'⚙️'},
+  {label:'SE',color:'var(--lvl2)',bg:'var(--lvl2bg)',icon:'🔧'},
+  {label:'CO',color:'var(--lvl3)',bg:'var(--lvl3bg)',icon:'🔩'},
+  {label:'MP',color:'var(--lvl4)',bg:'var(--lvl4bg)',icon:'📦'},
+];
+function lvl(n){return LVL[Math.min(n,LVL.length-1)]}
+
+let _allProduits=[];
+
+async function chargerNomenclature(){
+  _allProduits=await(await fetch('/api/produits')).json();
+  const RACINES=['70100002-AB','70100002-BA'];
+  const pf=_allProduits.filter(p=>RACINES.includes(p.REFERENCE));
+  const z=$('zoneNomenclature');
+  if(!pf.length){z.innerHTML='<div class="msg-vide">Aucun produit fini trouvé.</div>';return}
+  const L=lvl(0);
+  z.innerHTML=pf.map(p=>`
+    <div style="margin-bottom:10px;">
+      <div class="tree-header lvl0" id="hdr-root-${p.ID_PRODUIT}" style="padding:14px 18px;cursor:pointer;">
+        <span id="tgl-root-${p.ID_PRODUIT}" style="font-size:12px;color:${L.color};width:18px;text-align:center;flex-shrink:0;">▶</span>
+        <span style="font-size:18px">${L.icon}</span>
+        <span class="tree-badge" style="background:${L.bg};color:${L.color};border:1px solid ${L.color}">${L.label}</span>
+        <span class="mono" style="color:${L.color};font-size:12px;font-weight:600">${p.REFERENCE}</span>
+        <span style="font-weight:700;font-size:15px">${p.DESIGNATION}</span>
+        ${typeBadge(p.TYPE)}
+        <div class="tree-actions">
+          <button class="btn btn-success btn-sm" id="btn-add-root-${p.ID_PRODUIT}">+ Composant</button>
+        </div>
+      </div>
+      <div class="tree-children" id="ch-root-${p.ID_PRODUIT}" style="border-left-color:${L.color}"></div>
+    </div>`).join('');
+
+  // Attacher les événements pour chaque produit racine
+  pf.forEach(p=>{
+    // Clic sur le header pour déplier
+    $('hdr-root-'+p.ID_PRODUIT).addEventListener('click', e=>{
+      if(e.target.closest('.tree-actions'))return;
+      basculerNoeud(p.ID_PRODUIT,'root-'+p.ID_PRODUIT,0);
+    });
+    // Bouton ajouter composant
+    $('btn-add-root-'+p.ID_PRODUIT).addEventListener('click', e=>{
+      e.stopPropagation();
+      ouvrirAjout(p.ID_PRODUIT, p.DESIGNATION, 'root-'+p.ID_PRODUIT, 0);
+    });
+  });
+}
+
+async function basculerNoeud(idProduit, key, niveau){
+  const ch=$('ch-'+key), tgl=$('tgl-'+key);
+  if(ch.classList.contains('open')){
+    ch.classList.remove('open');if(tgl)tgl.textContent='▶';
+    return;
+  }
+  ch.classList.add('open');if(tgl)tgl.textContent='▼';
+  await chargerEnfants(idProduit, key, niveau);
+}
+
+async function chargerEnfants(idProduit, key, niveau){
+  const ch=$('ch-'+key);
+  if(!ch)return;
+  ch.innerHTML='<div style="padding:8px 12px;color:var(--text3);font-size:12px;font-style:italic">⏳ Chargement...</div>';
+
+  let composants;
+  try{
+    const r=await fetch('/api/nomenclature/'+idProduit);
+    composants=await r.json();
+  }catch(e){
+    ch.innerHTML='<div style="padding:8px 12px;color:var(--red);font-size:12px">Erreur de chargement</div>';
+    return;
+  }
+
+  if(!composants.length){
+    ch.innerHTML='<div style="padding:6px 12px;color:var(--text3);font-size:12px;font-style:italic">— Aucun composant</div>';
+    return;
+  }
+
+  const niv=niveau+1, L=lvl(niv);
+  ch.style.borderLeftColor=lvl(niveau).color;
+
+  // Créer le HTML
+  ch.innerHTML=composants.map(c=>`
+    <div class="tree-node" id="node-${c.ID_NOMENCLATURE}">
+      <div class="tree-header lvl${Math.min(niv,4)}" id="hdr-${c.ID_NOMENCLATURE}" style="padding:10px 14px;cursor:pointer;">
+        <span id="tgl-${c.ID_NOMENCLATURE}" style="font-size:11px;color:${L.color};width:18px;text-align:center;flex-shrink:0;">▶</span>
+        <span style="font-size:14px">${L.icon}</span>
+        <span class="tree-badge" style="background:${L.bg};color:${L.color};border:1px solid ${L.color};font-size:9px">${L.label}</span>
+        <span class="mono" style="color:${L.color};font-size:11px;font-weight:600">${c.REFERENCE}</span>
+        <span style="font-size:13px;font-weight:500">${c.DESIGNATION}</span>
+        ${typeBadge(c.TYPE)}
+        <span class="tree-coef" style="background:${L.bg};color:${L.color};border:1px solid ${L.color};font-size:11px">× ${c.COEFFICIENT}</span>
+        <div class="tree-actions">
+          <button class="btn btn-ghost btn-sm" id="btn-modif-${c.ID_NOMENCLATURE}" title="Modifier coef">✏</button>
+          <button class="btn btn-success btn-sm" id="btn-add-${c.ID_NOMENCLATURE}" title="Ajouter sous-composant">+</button>
+          <button class="btn btn-danger btn-sm" id="btn-del-${c.ID_NOMENCLATURE}" title="Supprimer">✕</button>
+        </div>
+      </div>
+      <div class="tree-children" id="ch-${c.ID_NOMENCLATURE}" style="border-left-color:${L.color}"></div>
+    </div>`).join('');
+
+  // Attacher les événements APRÈS insertion dans le DOM
+  composants.forEach(c=>{
+    // Header clic pour déplier
+    const hdr=$('hdr-'+c.ID_NOMENCLATURE);
+    if(hdr){
+      hdr.addEventListener('click', e=>{
+        if(e.target.closest('.tree-actions'))return;
+        basculerNoeud(c.ID_PRODUIT, String(c.ID_NOMENCLATURE), niv);
+      });
+    }
+
+    // Bouton modifier coefficient
+    // Bouton modifier coefficient
+    const btnM=$('btn-modif-'+c.ID_NOMENCLATURE);
+    if(btnM){
+      const nomencId = c.ID_NOMENCLATURE;
+      const nomencRef = c.REFERENCE;
+      const nomencCoef = c.COEFFICIENT;
+      const parentId = idProduit;
+      const parentKey = key;
+      const parentNiveau = niveau;
+      btnM.addEventListener('click', e=>{
+        e.stopPropagation();
+        ouvrirModif(nomencId, nomencRef, nomencCoef, parentId, parentKey, parentNiveau);
+      });
+    }
+
+    // Bouton ajouter sous-composant
+    // Bouton ajouter sous-composant
+    const btnA=$('btn-add-'+c.ID_NOMENCLATURE);
+    if(btnA){
+      const enfantId = c.ID_PRODUIT;
+      const enfantDes = c.DESIGNATION;
+      const enfantKey = String(c.ID_NOMENCLATURE);
+      const enfantNiv = niv;
+      btnA.addEventListener('click', e=>{
+        e.stopPropagation();
+        ouvrirAjout(enfantId, enfantDes, enfantKey, enfantNiv);
+      });
+    }
+
+    // Bouton supprimer
+    const btnD=$('btn-del-'+c.ID_NOMENCLATURE);
+    if(btnD){
+      // Capturer les valeurs dans des variables locales pour la closure
+      const nomencId = c.ID_NOMENCLATURE;
+      const nomencRef = c.REFERENCE;
+      const parentId = idProduit;
+      const parentKey = key;
+      const parentNiveau = niveau;
+      btnD.addEventListener('click', e=>{
+        e.stopPropagation();
+        console.log('[DEBUG] Clic suppression ID_NOMENCLATURE=', nomencId, 'ref=', nomencRef);
+        confirmer('Supprimer le composant', `Supprimer "${nomencRef}" de cette nomenclature ?`, '🗑️', async () => {
+          console.log('[DEBUG] Callback appelé, DELETE /api/nomenclature/' + nomencId);
+          try {
+            const r = await fetch('/api/nomenclature/' + nomencId, { method: 'DELETE' });
+            console.log('[DEBUG] Status HTTP:', r.status);
+            const d = await r.json();
+            console.log('[DEBUG] Réponse:', JSON.stringify(d));
+            if (d.success) {
+              await chargerEnfants(parentId, parentKey, parentNiveau);
+            } else {
+              alert('Erreur : ' + (d.message || 'inconnue'));
+            }
+          } catch(err) {
+            alert('Erreur réseau : ' + err.message);
+          }
+        });
+      });
+    }
+  });
+}
+
+// ── Ouvrir modal modifier coefficient ──
+let _modifData={};
+function ouvrirModif(idNomenc, ref, coef, idParent, keyParent, niveauParent){
+  _modifData={idNomenc, idParent, keyParent, niveauParent};
+  $('labelModifCoef').textContent=`Composant : ${ref} (actuel : × ${coef})`;
+  $('inputNouveauCoef').value=coef;
+  $('erreurModifCoef').textContent='';
+  $('modalModifCoef').style.display='flex';
+}
+
+// ── Ouvrir modal ajouter composant ──
+let _ajoutData={};
+function ouvrirAjout(idParent, nomParent, keyParent, niveauParent){
+  _ajoutData={idParent, keyParent, niveauParent};
+  $('titreModalAjouter').textContent='Ajouter un composant à : '+nomParent;
+  const opts=_allProduits.filter(p=>p.ID_PRODUIT!=idParent)
+    .map(p=>`<option value="${p.ID_PRODUIT}">${p.REFERENCE} — ${p.DESIGNATION}</option>`).join('');
+  $('selectComposant').innerHTML='<option value="">-- Choisir --</option>'+opts;
+  $('inputCoef').value=1;
+  $('erreurAjouter').textContent='';
+  $('modalAjouter').style.display='flex';
+}
+
+// ── Créer produit ──
+function ouvrirModalCreerProduit(){$('newProdRef').value='';$('newProdDes').value='';$('erreurCreerProduit').textContent='';$('modalCreerProduit').style.display='flex'}
+async function creerProduit(){
+  const ref=$('newProdRef').value.trim(),des=$('newProdDes').value.trim(),type=$('newProdType').value;
+  if(!ref||!des){$('erreurCreerProduit').textContent='Champs obligatoires';return}
+  const d=await(await fetch('/api/produits/creer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference:ref,designation:des,type})})).json();
+  if(d.success){fermerModal('modalCreerProduit');chargerNomenclature()}
+  else $('erreurCreerProduit').textContent=d.message;
+}
+
+// ============================================================
+// CALCUL DES BESOINS
+// ============================================================
+let _toutsProduits=[], _dernierCalc=null;
+async function chargerSelectProduits(){
+  const p=await(await fetch('/api/produits')).json();
+  _toutsProduits=p.filter(x=>x.TYPE==='fabrique');
+  remplirSelect(_toutsProduits);
+}
+function remplirSelect(p){
+  $('selectProduitBesoin').innerHTML='<option value="">-- Choisir --</option>'+
+    p.map(x=>`<option value="${x.ID_PRODUIT}">${x.REFERENCE} — ${x.DESIGNATION}</option>`).join('');
+}
+function filtrerSelectProduit(){
+  const q=$('searchProduitBesoin').value.toLowerCase();
+  remplirSelect(!q?_toutsProduits:_toutsProduits.filter(p=>p.REFERENCE.toLowerCase().includes(q)||(p.DESIGNATION||'').toLowerCase().includes(q)));
+}
+function rafraichirAffichageBesoins(){if(_dernierCalc)afficherBesoins(_dernierCalc)}
+
+async function calculerBesoins(){
+  const id=$('selectProduitBesoin').value, qte=parseFloat($('inputQteBesoin').value)||1;
+  if(!id){alert('Sélectionnez un produit.');return}
+  $('resultatBesoins').innerHTML='<div class="alert-info">⏳ Calcul en cours...</div>';
+  $('boutonsSuggestions').style.display='none';
+  const d=await(await fetch('/api/besoins',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id_produit:id,quantite:qte})})).json();
+  if(!d.success){$('resultatBesoins').innerHTML=`<div class="alert-error">✗ ${d.message}</div>`;return}
+  if(!d.besoins.length){$('resultatBesoins').innerHTML='<div class="alert-info">Aucun composant.</div>';return}
+  _dernierCalc=d;
+  const bs=$('boutonsSuggestions');bs.style.display='flex';
+  bs.innerHTML=(d.suggestions_of.length>0?`<button class="btn btn-primary" onclick="switchTab('export',document.querySelectorAll('.tab')[4])">📋 Suggestions OF (${d.suggestions_of.length})</button>`:'')+
+    (d.ordres_achat.length>0?`<button class="btn btn-purple" onclick="switchTab('export',document.querySelectorAll('.tab')[4])">🛒 Ordres d'achat (${d.ordres_achat.length})</button>`:'');
+  afficherBesoins(d);
+}
+
+function afficherBesoins(d){
+  const z=$('resultatBesoins');
+  const seul=$('afficherSeulementManquants')?.checked;
+  let b=d.besoins;if(seul)b=b.filter(x=>x.besoin_net>0);
+  let html=d.stock_suffisant?'<div class="alert-success">✓ Stock suffisant.</div>':'<div class="alert-error">✗ Stock insuffisant.</div>';
+  if(!b.length&&seul){html+='<div class="alert-success">✓ Tous les composants sont disponibles.</div>';z.innerHTML=html;return}
+  html+=`<div style="font-size:12px;color:var(--text3);margin:8px 0">${b.length} composant(s)</div><div style="display:grid;gap:8px;margin-top:8px">`;
+  b.forEach(x=>{
+    const su=Math.max(0,(x.stock||0)-(x.seuil_securite||0));
+    const sugg=x.suggestion||0;
+    const pct=x.besoin_brut>0?Math.min(100,Math.round((su/x.besoin_brut)*100)):100;
+    const c=x.besoin_net>0?'var(--red)':'var(--green)';
+    const cs=sugg>0?'var(--orange)':'var(--green)';
+    const ind=(x.niveau-1)*20;
+    html+=`<div class="besoin-card ${x.besoin_net>0?'manque':'ok'}" style="margin-left:${ind}px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:8px">
+          ${ind>0?'<span style="color:var(--text3)">└─</span>':''}
+          <span class="mono" style="color:var(--accent)">${x.reference}</span>
+          <span style="font-size:13px">${x.designation}</span>${typeBadge(x.type)}
+        </div>
+        <span style="color:${cs};font-family:var(--mono);font-size:14px;font-weight:700">${sugg>0?'✗ À lancer : '+sugg:'✓ OK'}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:11px;margin-bottom:6px">
+        ${miniCard('Besoin brut',x.besoin_brut,'var(--text)')}
+        ${miniCard('Stock dispo',x.stock,'var(--text)')}
+        ${miniCard('Stock sécu.',x.seuil_securite,'var(--orange)')}
+        ${miniCard('Stock util.',su,'var(--accent)')}
+        ${miniCardHL('Besoin net',x.besoin_net,c)}
+        ${miniCard('Taille lot',x.lot_reappro,'var(--text2)')}
+        ${miniCardHL('Suggestion',sugg,cs)}
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${c}"></div></div>
+    </div>`;
+  });
+  html+='</div>';z.innerHTML=html;
+}
+function miniCard(l,v,c){return `<div style="background:var(--bg3);border-radius:5px;padding:5px 6px;text-align:center"><div style="color:var(--text3);font-size:8px;text-transform:uppercase;margin-bottom:2px">${l}</div><div style="font-family:var(--mono);color:${c};font-weight:600">${Number(v||0).toFixed(2)}</div></div>`}
+function miniCardHL(l,v,c){return `<div style="background:${c}22;border:1px solid ${c};border-radius:5px;padding:5px 6px;text-align:center"><div style="color:var(--text3);font-size:8px;text-transform:uppercase;margin-bottom:2px">${l}</div><div style="font-family:var(--mono);color:${c};font-weight:700">${Number(v||0).toFixed(2)}</div></div>`}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function afficherExport(){
+  const z=$('exportContent');
+  if(!_dernierCalc){z.innerHTML='<div class="msg-vide">Effectuez d\'abord un calcul des besoins.</div>';return}
+  const {suggestions_of:sof,ordres_achat:oa}=_dernierCalc;
+  let html='';
+
+  html+=`<div style="margin-bottom:28px">
+    <div class="section-header">
+      <div class="section-title"><div class="dot" style="background:var(--accent)"></div>Suggestions d'OF (${sof.length})</div>
+      ${sof.length?'<button class="btn btn-primary" onclick="exporterOF()">⬇ Exporter Excel</button>':''}
+    </div>`;
+  if(!sof.length)html+='<div class="msg-vide">Aucun OF.</div>';
+  else{
+    html+='<div class="table-wrap"><table><thead><tr><th>Référence</th><th>Désignation</th><th>Besoin net</th><th>Lot</th><th>Qté suggérée (modifiable)</th></tr></thead><tbody>';
+    html+=sof.map((s,i)=>`<tr>
+      <td class="mono" style="color:var(--accent)">${s.reference}</td><td>${s.designation}</td>
+      <td class="mono">${Number(s.besoin_net).toFixed(2)}</td>
+      <td class="mono" style="color:var(--orange)">${Number(s.lot_reappro||1).toFixed(0)}</td>
+      <td><input type="number" min="0" step="1" value="${Number(s.suggestion||s.besoin_net).toFixed(0)}" id="qte-of-${i}"
+        style="width:90px;padding:4px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--orange);font-family:var(--mono);font-size:13px;font-weight:700"/></td>
+    </tr>`).join('');
+    html+='</tbody></table></div>';
+  }
+  html+='</div>';
+
+  html+=`<div>
+    <div class="section-header">
+      <div class="section-title"><div class="dot" style="background:#a78bfa"></div>Ordres d'achat (${oa.length})</div>
+      ${oa.length?'<button class="btn btn-purple" onclick="exporterOA()">⬇ Exporter Excel</button>':''}
+    </div>`;
+  if(!oa.length)html+='<div class="msg-vide">Aucun ordre d\'achat.</div>';
+  else{
+    html+='<div class="table-wrap"><table><thead><tr><th>Référence</th><th>Désignation</th><th>Besoin net</th><th>Lot</th><th>Qté suggérée (modifiable)</th></tr></thead><tbody>';
+    html+=oa.map((o,i)=>`<tr>
+      <td class="mono" style="color:#a78bfa">${o.reference}</td><td>${o.designation}</td>
+      <td class="mono">${Number(o.besoin_net).toFixed(2)}</td>
+      <td class="mono" style="color:var(--orange)">${Number(o.lot_reappro||1).toFixed(0)}</td>
+      <td><input type="number" min="0" step="1" value="${Number(o.suggestion||o.besoin_net).toFixed(0)}" id="qte-oa-${i}"
+        style="width:90px;padding:4px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--orange);font-family:var(--mono);font-size:13px;font-weight:700"/></td>
+    </tr>`).join('');
+    html+='</tbody></table></div>';
+  }
+  html+='</div>';
+  z.innerHTML=html;
+}
+
+function exporterOF(){
+  const std=chargerStd('of'),{suggestions_of:sof}=_dernierCalc;
+  const items=sof.map((s,i)=>({...s,qte:parseFloat($('qte-of-'+i)?.value)||s.suggestion}));
+  const cols=std.filter(c=>c.active);
+  const data=[cols.map(c=>c.nom),...items.filter(x=>x.qte>0).map(x=>cols.map(c=>getVal(c,x)))];
+  xlsxDL(data,'suggestions_OF.xlsx');
+}
+function exporterOA(){
+  const std=chargerStd('oa'),{ordres_achat:oa}=_dernierCalc;
+  const items=oa.map((o,i)=>({...o,qte:parseFloat($('qte-oa-'+i)?.value)||o.suggestion}));
+  const cols=std.filter(c=>c.active);
+  const data=[cols.map(c=>c.nom),...items.filter(x=>x.qte>0).map(x=>cols.map(c=>getVal(c,x)))];
+  xlsxDL(data,'ordres_achat.xlsx');
+}
+function getVal(c,x){
+  if(c.champ==='code')return x.reference;
+  if(c.champ==='libelle')return x.designation;
+  if(c.champ==='quantite')return x.qte;
+  if(c.champ==='etat')return 'L';
+  if(c.champ==='lancement')return new Date().toLocaleDateString('fr-FR');
+  return c.valeur_defaut||'';
+}
+function xlsxDL(data,filename){
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=data[0].map((_,i)=>({wch:Math.max(...data.map(r=>String(r[i]||'').length),8)}));
+  XLSX.utils.book_append_sheet(wb,ws,'Export');
+  XLSX.writeFile(wb,filename);
+}
+
+async function ouvrirHistoriqueImports(){
+  $('listeHistorique').innerHTML='<div style="color:var(--text3);font-size:13px;padding:12px">⏳ Chargement...</div>';
+  $('modalHistorique').style.display='flex';
+  try{
+    const data = await(await fetch('/api/stock/historique')).json();
+    if(!data.length){
+      $('listeHistorique').innerHTML='<div class="msg-vide">Aucun import trouvé.</div>';
+      return;
+    }
+    $('listeHistorique').innerHTML = data.map((d,i) => {
+      const date = new Date(d.DATE_IMPORT);
+      const dateStr = date.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      const isActuel = i === 0;
+      return `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:${isActuel?'#1e3a5f33':'var(--bg3)'};border:1px solid ${isActuel?'var(--accent)':'var(--border)'};border-radius:8px;margin-bottom:6px;cursor:pointer;transition:all .15s"
+        onmouseover="this.style.borderColor='var(--accent)'"
+        onmouseout="this.style.borderColor='${isActuel?'var(--accent)':'var(--border)'}'"
+        onclick="chargerStockDate('${d.DATE_IMPORT}','${dateStr}')">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:18px">${isActuel?'📥':'📦'}</span>
+          <div>
+            <div style="font-weight:700;color:${isActuel?'var(--accent)':'var(--text)'};font-size:14px">${dateStr}</div>
+            <div style="font-size:12px;color:var(--text3)">${d.nb_references} référence(s) importée(s)</div>
+          </div>
+        </div>
+        ${isActuel?'<span class="badge badge-vert">Actuel</span>':'<span style="font-size:11px;color:var(--text3)">Voir →</span>'}
+      </div>`;
+    }).join('');
+  }catch(e){
+    $('listeHistorique').innerHTML='<div class="msg-vide" style="color:var(--red)">Erreur chargement.</div>';
+  }
+}
+
+async function chargerStockDate(dateIso, dateLabel){
+  fermerModal('modalHistorique');
+  try{
+    const data = await(await fetch('/api/stock/date/'+encodeURIComponent(dateIso))).json();
+    // Mettre à jour le badge "dernier import" avec la date consultée
+    $('lastImport').textContent = 'Import consulté : ' + dateLabel;
+    // Afficher dans le tableau
+    const total=data.length, r=data.filter(d=>d.ALERTE==='rouge').length, o=data.filter(d=>d.ALERTE==='orange').length, v=data.filter(d=>d.ALERTE==='vert').length;
+    $('statsStock').innerHTML=statCard('Références',total,'')+statCard('Stock OK',v,'green')+statCard('Risque rupture',o,'orange')+statCard('Critique',r,'red');
+    const tb=$('tableStock');
+    if(!data.length){tb.innerHTML='<tr><td colspan="7" class="msg-vide">Aucune donnée pour cet import.</td></tr>';return}
+    tb.innerHTML=data.map(d=>`<tr>
+      <td class="mono">${d.REFERENCE}</td><td>${d.DESIGNATION||'-'}</td><td>${typeBadge(d.TYPE)}</td>
+      <td class="mono" style="color:${d.ALERTE==='rouge'?'var(--red)':d.ALERTE==='orange'?'var(--orange)':'var(--green)'}">${d.QUANTITE!=null?Number(d.QUANTITE).toFixed(2):'—'}</td>
+      <td class="mono" style="color:var(--text2)">${d.SEUIL_FIXE!=null?Number(d.SEUIL_FIXE).toFixed(2):'—'}</td>
+      <td>${alerteBadge(d.ALERTE)}</td>
+      <td style="color:var(--text3);font-size:12px">${new Date(d.DATE_IMPORT).toLocaleString('fr-FR')}</td>
+    </tr>`).join('');
+    // Ajouter une bannière info pour signaler qu'on consulte un historique
+    $('importAlert').innerHTML=`<div class="alert-info" style="display:flex;align-items:center;justify-content:space-between">
+      <span>📦 Affichage de l'import du ${dateLabel}</span>
+      <button class="btn btn-ghost btn-sm" onclick="chargerStock();$('importAlert').innerHTML=''">← Retour à l'import actuel</button>
+    </div>`;
+  }catch(e){
+    $('importAlert').innerHTML='<div class="alert-error">✗ Erreur chargement historique.</div>';
+  }
+}
+
+// ============================================================
+// UTILISATEURS
+// ============================================================
+let _userEnCoursId = null;
+
+async function chargerUtilisateurs(){
+  try{
+    const data = await(await fetch('/api/utilisateurs')).json();
+    window._dataUsers = data;
+    filtrerUtilisateurs();
+  }catch(e){$('tableUsers').innerHTML='<tr><td colspan="5" class="msg-vide" style="color:var(--red)">Erreur chargement.</td></tr>'}
+}
+
+function filtrerUtilisateurs(){
+  const data = window._dataUsers || [];
+  const q = ($('searchUsers')?.value || '').toLowerCase();
+  const filtered = !q ? data : data.filter(u =>
+    (u.NOMP||'').toLowerCase().includes(q) ||
+    (u.MATRIC||'').toLowerCase().includes(q)
+  );
+  const tb = $('tableUsers');
+  if(!filtered.length){ tb.innerHTML='<tr><td colspan="5" class="msg-vide">Aucun utilisateur trouvé.</td></tr>'; return; }
+  tb.innerHTML = filtered.map(u => `
+    <tr>
+      <td class="mono" style="font-size:14px;font-weight:700;letter-spacing:3px;color:var(--accent)">${u.MATRIC}</td>
+      <td style="font-weight:600">${u.NOMP||'-'}</td>
+      <td>${posteBadge(u.poste)}</td>
+      <td style="color:var(--text2);font-size:12px">${u.SOC_INTER||'-'}</td>
+      <td>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-ghost btn-sm" data-id="${u.ID_PERSON}" data-badge="${u.MATRIC}" data-nom="${u.NOMP||''}" data-poste="${u.poste}" data-soc="${u.SOC_INTER||''}" onclick="ouvrirModalModifUser(this)">✏ Modifier</button>
+          ${u.MATRIC!=='000000'?`<button class="btn btn-danger btn-sm" data-id="${u.ID_PERSON}" data-nom="${u.NOMP||''}" onclick="supprimerUser(this)">✕ Supprimer</button>`:'<span style="font-size:11px;color:var(--text3)">Admin principal</span>'}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function posteBadge(p){
+  if(p==='Admin') return '<span class="badge" style="background:#451a03;color:#f97316">Admin</span>';
+  if(p==='superviseur') return '<span class="badge badge-fabrique">Superviseur</span>';
+  return '<span class="badge badge-inconnu">Opérateur</span>';
+}
+
+function ouvrirModalAjoutUser(){
+  _userEnCoursId = null;
+  $('titreModalUser').textContent = 'Ajouter un utilisateur';
+  $('userBadge').value = ''; $('userBadge').disabled = false;
+  $('userName').value = ''; $('userPoste').value = 'operateur';
+  $('userSocInter').value = ''; $('erreurUser').textContent = '';
+  $('modalUser').style.display = 'flex';
+}
+
+function ouvrirModalModifUser(btn){
+  _userEnCoursId = btn.dataset.id;
+  $('titreModalUser').textContent = 'Modifier l\'utilisateur';
+  $('userBadge').value = btn.dataset.badge; $('userBadge').disabled = true;
+  $('userName').value = btn.dataset.nom; $('userPoste').value = btn.dataset.poste;
+  $('userSocInter').value = btn.dataset.soc; $('erreurUser').textContent = '';
+  $('modalUser').style.display = 'flex';
+}
+
+function supprimerUser(btn){
+  const id = btn.dataset.id, nom = btn.dataset.nom;
+  confirmer('Supprimer l\'utilisateur', `Supprimer définitivement "${nom}" ?`, '🗑️', async () => {
+    try{
+      const d = await(await fetch('/api/utilisateurs/'+id,{method:'DELETE'})).json();
+      if(d.success){ chargerUtilisateurs(); }
+      else alert('Erreur : '+(d.message||'inconnue'));
+    }catch(e){ alert('Erreur réseau : '+e.message); }
+  });
+}
+
+// ============================================================
+// STANDARD
+// ============================================================
+const STD_OF=[
+  {champ:'code',nom:'Code produit',active:true,valeur_defaut:''},
+  {champ:'libelle',nom:'Libellé',active:true,valeur_defaut:''},
+  {champ:'num_of',nom:'N° OF',active:true,valeur_defaut:''},
+  {champ:'etat',nom:'Etat',active:true,valeur_defaut:'L'},
+  {champ:'lancement',nom:'Lancement',active:true,valeur_defaut:''},
+  {champ:'date_obj',nom:'Date Objectif',active:true,valeur_defaut:''},
+  {champ:'quantite',nom:'Quantité',active:true,valeur_defaut:''},
+  {champ:'equipe',nom:'Equipe',active:true,valeur_defaut:''},
+  {champ:'sequence',nom:'Séquence',active:true,valeur_defaut:''},
+];
+const STD_OA=[
+  {champ:'code',nom:'Code produit',active:true,valeur_defaut:''},
+  {champ:'libelle',nom:'Libellé',active:true,valeur_defaut:''},
+  {champ:'quantite',nom:'Quantité',active:true,valeur_defaut:''},
+  {champ:'fournisseur',nom:'Fournisseur',active:true,valeur_defaut:''},
+  {champ:'delai',nom:'Délai souhaité',active:true,valeur_defaut:''},
+];
+function chargerStd(t){try{const s=localStorage.getItem('erp_std_'+t);if(s)return JSON.parse(s)}catch(e){}return JSON.parse(JSON.stringify(t==='of'?STD_OF:STD_OA))}
+function sauvegarderStandard(t){
+  const cols=[];$('standard-'+t+'-cols').querySelectorAll('.std-row').forEach(r=>{
+    cols.push({champ:r.dataset.champ,nom:r.querySelector('.col-nom').value,active:r.querySelector('.col-chk').checked,valeur_defaut:r.querySelector('.col-def').value||''});
+  });
+  localStorage.setItem('erp_std_'+t,JSON.stringify(cols));
+  $('standardSaveMsg').innerHTML='<div class="alert-success">✓ Sauvegardé !</div>';
+  setTimeout(()=>$('standardSaveMsg').innerHTML='',2000);
+}
+function afficherStandard(){renderStd('of',chargerStd('of'));renderStd('oa',chargerStd('oa'))}
+function renderStd(t,std){
+  $('standard-'+t+'-cols').innerHTML=std.map((c,i)=>`
+    <div class="standard-col std-row" data-champ="${c.champ}">
+      <input type="checkbox" class="col-chk" ${c.active?'checked':''} style="cursor:pointer"/>
+      <input type="text" class="col-nom form-input" value="${c.nom}" style="flex:1;padding:5px 8px;font-size:13px"/>
+      <input type="text" class="col-def form-input" value="${c.valeur_defaut||''}" placeholder="Valeur fixe..." style="width:120px;padding:5px 8px;font-size:12px"/>
+      <button class="btn btn-danger btn-sm" onclick="supprimerCol('${t}',${i})">✕</button>
+    </div>`).join('');
+}
+function ajouterColonne(t){const std=chargerStd(t);std.push({champ:'col_'+Date.now(),nom:'Nouvelle colonne',active:true,valeur_defaut:''});renderStd(t,std)}
+function supprimerCol(t,i){
+  // Lire l'état actuellement affiché à l'écran (pas le localStorage)
+  const rows=[...$('standard-'+t+'-cols').querySelectorAll('.std-row')];
+  const std=rows.map(r=>({
+    champ:r.dataset.champ,
+    nom:r.querySelector('.col-nom').value,
+    active:r.querySelector('.col-chk').checked,
+    valeur_defaut:r.querySelector('.col-def').value||''
+  }));
+  std.splice(i,1);
+  renderStd(t,std);
+}
+
+</script>
+</body>
+</html>
